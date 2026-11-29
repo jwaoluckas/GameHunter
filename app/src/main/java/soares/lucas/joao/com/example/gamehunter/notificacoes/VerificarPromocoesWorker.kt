@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import soares.lucas.joao.com.example.gamehunter.BuildConfig
 import soares.lucas.joao.com.example.gamehunter.dados.ClienteItad
+import soares.lucas.joao.com.example.gamehunter.dados.CriptografiaLocal
 import soares.lucas.joao.com.example.gamehunter.dados.ErroItad
 import soares.lucas.joao.com.example.gamehunter.dados.LeitorPromocoesItad
 import soares.lucas.joao.com.example.gamehunter.dados.PreferenciasUsuario
@@ -87,11 +88,27 @@ private class EstadosAlertas(contexto: Context) {
 
     fun ler(uid: String, idItad: String): Boolean? {
         val chave = chave(uid, idItad)
-        return if (preferencias.contains(chave)) preferencias.getBoolean(chave, false) else null
+        val armazenado = preferencias.all[chave] ?: return null
+        val texto = when (armazenado) {
+            is String -> armazenado
+            is Boolean -> armazenado.toString()
+            else -> return null
+        }
+        val valor = CriptografiaLocal.descriptografarTexto(texto, chave) ?: return null
+        if (!CriptografiaLocal.textoEstaCriptografado(texto)) {
+            salvarProtegido(chave, valor)
+        }
+        return valor.toBooleanStrictOrNull()
     }
 
     fun salvar(uid: String, idItad: String, emPromocao: Boolean) {
-        preferencias.edit { putBoolean(chave(uid, idItad), emPromocao) }
+        salvarProtegido(chave(uid, idItad), emPromocao.toString())
+    }
+
+    private fun salvarProtegido(chave: String, valor: String) {
+        CriptografiaLocal.criptografarTexto(valor, chave)?.let { protegido ->
+            preferencias.edit { putString(chave, protegido) }
+        }
     }
 
     private fun chave(uid: String, idItad: String): String = "$uid:$idItad"

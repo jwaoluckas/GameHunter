@@ -8,29 +8,25 @@ import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.widget.ImageView
+import soares.lucas.joao.com.example.gamehunter.dados.CriptografiaLocal
 import java.io.File
-import java.io.FileOutputStream
 import kotlin.math.roundToInt
 
 private const val TAMANHO_ALVO_IMAGEM = 512
 private const val QUALIDADE_JPEG = 85
 
-// Copia a foto escolhida para a pasta privada do app, separada pelo UID da conta.
-// O arquivo e reduzido antes de ser salvo para ocupar pouco espaco no dispositivo.
+// Copia a foto para a pasta privada, reduz o tamanho e cifra o conteudo com a chave
+// AES do Android Keystore. A extensao legada .jpg e mantida apenas para preservar caminhos.
 fun salvarFotoPerfilLocal(contexto: Context, uid: String, origem: Uri): String? = runCatching {
     val bitmap = decodificarFoto(contexto, origem) ?: return null
     val pasta = File(contexto.filesDir, "perfis/$uid").apply { mkdirs() }
     val destino = File(pasta, "foto_perfil.jpg")
     val temporario = File(pasta, "foto_perfil.tmp")
 
-    FileOutputStream(temporario).use { saida ->
+    CriptografiaLocal.abrirSaidaCriptografada(temporario, contextoFoto(destino)).use { saida ->
         check(bitmap.compress(Bitmap.CompressFormat.JPEG, QUALIDADE_JPEG, saida))
     }
-    if (destino.exists()) destino.delete()
-    if (!temporario.renameTo(destino)) {
-        temporario.copyTo(destino, overwrite = true)
-        temporario.delete()
-    }
+    substituirArquivo(temporario, destino)
     destino.absolutePath
 }.getOrNull()
 
@@ -39,16 +35,47 @@ fun removerFotoPerfilLocal(caminho: String) {
     if (caminho.isNotBlank()) runCatching { File(caminho).delete() }
 }
 
-// Carrega somente o arquivo privado local; nenhuma consulta ao Firebase Storage e feita.
+// Carrega e decifra a foto somente na memoria. Fotos antigas em JPEG sao migradas
+// automaticamente para o formato cifrado depois da primeira leitura bem-sucedida.
 fun carregarFotoPerfil(imageView: ImageView, caminho: String) {
     val arquivo = caminho.takeIf { it.isNotBlank() }?.let(::File) ?: return
     if (!arquivo.isFile) return
 
-    val bitmap = BitmapFactory.decodeFile(arquivo.absolutePath) ?: return
+    val contexto = contextoFoto(arquivo)
+    val criptografado = CriptografiaLocal.arquivoEstaCriptografado(arquivo)
+    val bitmap = if (criptografado) {
+        val bytes = CriptografiaLocal.lerArquivoCriptografado(arquivo, contexto) ?: return
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    } else {
+        BitmapFactory.decodeFile(arquivo.absolutePath)
+    } ?: return
+
+    if (!criptografado) migrarFotoAntiga(arquivo, contexto)
     imageView.scaleType = ImageView.ScaleType.CENTER_CROP
     imageView.setImageBitmap(bitmap)
     imageView.visibility = View.VISIBLE
 }
+
+private fun migrarFotoAntiga(arquivo: File, contexto: String) {
+    runCatching {
+        val temporario = File(arquivo.parentFile, "foto_perfil.tmp")
+        CriptografiaLocal.abrirSaidaCriptografada(temporario, contexto).use { saida ->
+            arquivo.inputStream().use { entrada -> entrada.copyTo(saida) }
+        }
+        substituirArquivo(temporario, arquivo)
+    }
+}
+
+private fun substituirArquivo(temporario: File, destino: File) {
+    if (destino.exists()) check(destino.delete())
+    if (!temporario.renameTo(destino)) {
+        temporario.copyTo(destino, overwrite = true)
+        check(temporario.delete())
+    }
+}
+
+private fun contextoFoto(arquivo: File): String =
+    "foto_perfil:${arquivo.parentFile?.name.orEmpty()}"
 
 private fun decodificarFoto(contexto: Context, origem: Uri): Bitmap? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

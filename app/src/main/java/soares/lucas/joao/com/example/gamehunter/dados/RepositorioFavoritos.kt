@@ -95,14 +95,23 @@ class RepositorioFavoritos(contexto: Context) {
     private fun listar(uid: String): List<Jogo> = listarComData(uid).map { it.first }
 
     private fun listarComData(uid: String): List<Pair<Jogo, Long>> {
-        val texto = preferencias.getString(chave(uid), null) ?: return emptyList()
+        val chaveUsuario = chave(uid)
+        val armazenado = preferencias.getString(chaveUsuario, null) ?: return emptyList()
+        val texto = CriptografiaLocal.descriptografarTexto(armazenado, chaveUsuario)
+            ?: return emptyList()
         val array = JSONArray(texto)
-        return (0 until array.length()).mapNotNull { indice ->
+        val favoritos = (0 until array.length()).mapNotNull { indice ->
             runCatching {
                 val item = array.getJSONObject(indice)
                 paraJogo(item.getJSONObject("jogo")) to item.optLong(CAMPO_ADICIONADO_EM)
             }.getOrNull()
         }.sortedByDescending { it.second }
+        if (!CriptografiaLocal.textoEstaCriptografado(armazenado)) {
+            CriptografiaLocal.criptografarTexto(texto, chaveUsuario)?.let { protegido ->
+                preferencias.edit().putString(chaveUsuario, protegido).apply()
+            }
+        }
+        return favoritos
     }
 
     private fun salvar(uid: String, favoritos: List<Pair<Jogo, Long>>) {
@@ -113,7 +122,10 @@ class RepositorioFavoritos(contexto: Context) {
                 put("jogo", paraJson(jogo))
             })
         }
-        if (!preferencias.edit().putString(chave(uid), array.toString()).commit()) {
+        val chaveUsuario = chave(uid)
+        val protegido = CriptografiaLocal.criptografarTexto(array.toString(), chaveUsuario)
+            ?: throw IOException("Nao foi possivel proteger os favoritos locais")
+        if (!preferencias.edit().putString(chaveUsuario, protegido).commit()) {
             throw IOException("Nao foi possivel salvar os favoritos locais")
         }
     }

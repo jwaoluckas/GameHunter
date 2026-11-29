@@ -4,15 +4,10 @@ import android.content.Context
 import androidx.core.content.edit
 import soares.lucas.joao.com.example.gamehunter.modelo.Moeda
 
-// Dados do usuário salvos no próprio aparelho com SharedPreferences (pares chave-valor
-// que continuam salvos mesmo depois de fechar o app). São dois tipos de dado:
-// - PREFERÊNCIAS DE TELA (moeda padrão, alertas de promoção e moedas escolhidas no
-//   modal "Comparar moedas"): ficam no aparelho mesmo
-// - PERFIL (nome, e-mail e data): cópia local dos dados sincronizados com o Firebase,
-//   usada para preencher rapidamente o menu e a tela de Configurações.
+// Dados locais protegidos com AES-GCM. Valores antigos em texto puro sao migrados
+// automaticamente na primeira leitura, sem alterar as telas que usam esta classe.
 class PreferenciasUsuario(contexto: Context) {
 
-    // Nome do arquivo, chaves e valores padrão das preferências
     companion object {
         private const val NOME_ARQUIVO = "preferencias_gamehunter"
         private const val CHAVE_NOME = "nome"
@@ -24,72 +19,101 @@ class PreferenciasUsuario(contexto: Context) {
         private const val CHAVE_MOEDAS_SELECIONADAS = "moedas_selecionadas"
 
         private val MOEDA_PADRAO = Moeda.BRL
-        private val MOEDAS_SELECIONADAS_PADRAO = listOf(Moeda.USD, Moeda.BRL, Moeda.EUR, Moeda.GBP)
+        private val MOEDAS_SELECIONADAS_PADRAO =
+            listOf(Moeda.USD, Moeda.BRL, Moeda.EUR, Moeda.GBP)
     }
 
     private val preferences = contexto.getSharedPreferences(NOME_ARQUIVO, Context.MODE_PRIVATE)
 
-    // Leitura das preferências. As moedas são salvas como texto pelo código
-    // (ex.: "BRL" ou "USD,BRL,EUR") e convertidas de volta para o enum Moeda;
-    // códigos desconhecidos são ignorados e, se nada sobrar, usa-se o valor padrão
     val nome: String
-        get() = preferences.getString(CHAVE_NOME, "").orEmpty()
+        get() = lerTexto(CHAVE_NOME, "")
 
     val email: String
-        get() = preferences.getString(CHAVE_EMAIL, "").orEmpty()
+        get() = lerTexto(CHAVE_EMAIL, "")
 
     val dataNascimento: String
-        get() = preferences.getString(CHAVE_DATA_NASCIMENTO, "").orEmpty()
+        get() = lerTexto(CHAVE_DATA_NASCIMENTO, "")
 
-    // Cada conta usa uma chave propria para nao misturar fotos no mesmo aparelho.
-    fun fotoCaminho(uid: String): String =
-        preferences.getString("${CHAVE_FOTO_CAMINHO}_$uid", "").orEmpty()
+    // Cada UID usa uma chave diferente para nao misturar caminhos entre contas.
+    fun fotoCaminho(uid: String): String = lerTexto("${CHAVE_FOTO_CAMINHO}_$uid", "")
 
     val alertasPromocao: Boolean
-        get() = preferences.getBoolean(CHAVE_ALERTAS_PROMOCAO, true)
+        get() = lerTexto(CHAVE_ALERTAS_PROMOCAO, true.toString())
+            .toBooleanStrictOrNull() ?: true
 
     val moedaPadrao: Moeda
         get() {
-            val codigo = preferences.getString(CHAVE_MOEDA_PADRAO, MOEDA_PADRAO.name)
+            val codigo = lerTexto(CHAVE_MOEDA_PADRAO, MOEDA_PADRAO.name)
             return Moeda.entries.find { it.name == codigo } ?: MOEDA_PADRAO
         }
 
     val moedasSelecionadas: List<Moeda>
         get() {
-            val codigos = preferences.getString(CHAVE_MOEDAS_SELECIONADAS, "").orEmpty().split(",")
-            val moedas = codigos.mapNotNull { codigo -> Moeda.entries.find { it.name == codigo } }
+            val codigos = lerTexto(CHAVE_MOEDAS_SELECIONADAS, "").split(",")
+            val moedas = codigos.mapNotNull { codigo ->
+                Moeda.entries.find { it.name == codigo }
+            }
             return moedas.ifEmpty { MOEDAS_SELECIONADAS_PADRAO }
         }
 
-    // Gravação das preferências. Cada função salva um grupo de dados de uma vez,
-    // dentro de um único edit { }
     fun salvarEmail(email: String) {
-        preferences.edit { putString(CHAVE_EMAIL, email) }
+        salvarTexto(CHAVE_EMAIL, email)
     }
 
     fun salvarPerfil(nome: String, email: String, dataNascimento: String) {
+        val nomeProtegido = proteger(nome, CHAVE_NOME)
+        val emailProtegido = proteger(email, CHAVE_EMAIL)
+        val dataProtegida = proteger(dataNascimento, CHAVE_DATA_NASCIMENTO)
         preferences.edit {
-            putString(CHAVE_NOME, nome)
-            putString(CHAVE_EMAIL, email)
-            putString(CHAVE_DATA_NASCIMENTO, dataNascimento)
+            if (nomeProtegido != null) putString(CHAVE_NOME, nomeProtegido)
+            if (emailProtegido != null) putString(CHAVE_EMAIL, emailProtegido)
+            if (dataProtegida != null) putString(CHAVE_DATA_NASCIMENTO, dataProtegida)
         }
     }
 
-    // Mantém o caminho do arquivo privado salvo no armazenamento interno do app.
     fun salvarFotoPerfil(uid: String, caminho: String) {
-        preferences.edit { putString("${CHAVE_FOTO_CAMINHO}_$uid", caminho) }
+        salvarTexto("${CHAVE_FOTO_CAMINHO}_$uid", caminho)
     }
 
     fun salvarPreferencias(moedaPadrao: Moeda, alertasPromocao: Boolean) {
+        val moedaProtegida = proteger(moedaPadrao.name, CHAVE_MOEDA_PADRAO)
+        val alertasProtegidos = proteger(alertasPromocao.toString(), CHAVE_ALERTAS_PROMOCAO)
         preferences.edit {
-            putString(CHAVE_MOEDA_PADRAO, moedaPadrao.name)
-            putBoolean(CHAVE_ALERTAS_PROMOCAO, alertasPromocao)
+            if (moedaProtegida != null) putString(CHAVE_MOEDA_PADRAO, moedaProtegida)
+            if (alertasProtegidos != null) {
+                putString(CHAVE_ALERTAS_PROMOCAO, alertasProtegidos)
+            }
         }
     }
 
     fun salvarMoedasSelecionadas(moedas: List<Moeda>) {
-        preferences.edit {
-            putString(CHAVE_MOEDAS_SELECIONADAS, moedas.joinToString(",") { it.name })
+        salvarTexto(
+            CHAVE_MOEDAS_SELECIONADAS,
+            moedas.joinToString(",") { it.name }
+        )
+    }
+
+    // Tambem aceita Boolean das versoes anteriores e o converte para texto cifrado.
+    private fun lerTexto(chave: String, padrao: String): String {
+        val armazenado = preferences.all[chave] ?: return padrao
+        val texto = when (armazenado) {
+            is String -> armazenado
+            is Boolean, is Number -> armazenado.toString()
+            else -> return padrao
+        }
+        val valor = CriptografiaLocal.descriptografarTexto(texto, chave) ?: return padrao
+        if (!CriptografiaLocal.textoEstaCriptografado(texto)) {
+            salvarTexto(chave, valor)
+        }
+        return valor
+    }
+
+    private fun salvarTexto(chave: String, valor: String) {
+        proteger(valor, chave)?.let { protegido ->
+            preferences.edit { putString(chave, protegido) }
         }
     }
+
+    private fun proteger(valor: String, chave: String): String? =
+        CriptografiaLocal.criptografarTexto(valor, chave)
 }
