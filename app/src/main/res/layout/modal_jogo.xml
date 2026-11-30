@@ -166,18 +166,18 @@
                     app:layout_constraintTop_toTopOf="parent" />
             </androidx.constraintlayout.widget.ConstraintLayout>
 
-            <!-- Resumo -->
+            <!-- Caracteristicas fornecidas pelas tags da API -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:fontFamily="@font/exo2_semibold"
-                android:text="@string/detalhe_resumo"
+                android:text="@string/detalhe_caracteristicas"
                 android:textColor="@color/gh_texto_primario"
                 android:textSize="16sp" />
 
             <TextView
-                android:id="@+id/txtResumo"
+                android:id="@+id/txtCaracteristicas"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"

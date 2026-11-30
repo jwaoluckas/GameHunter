@@ -27,6 +27,8 @@ import soares.lucas.joao.com.example.gamehunter.exibirComoFolhaInferior
 import soares.lucas.joao.com.example.gamehunter.formatarNota
 import soares.lucas.joao.com.example.gamehunter.modelo.Jogo
 import soares.lucas.joao.com.example.gamehunter.modelo.Oferta
+import soares.lucas.joao.com.example.gamehunter.modelo.TipoConteudo
+import java.util.Locale
 
 // Modal com os DETALHES DO JOGO (RF03 e RF04): informações, preços, preço em outras
 // moedas e as lojas onde comprar. Tocar em "Ir" abre a loja no navegador (RF09)
@@ -40,6 +42,34 @@ class ModalJogo(
     companion object {
         private const val LOJAS_INICIAIS = 3
         private const val COLUNAS_MOEDAS = 3
+        private const val MAXIMO_CARACTERISTICAS = 5
+
+        private val TRADUCOES_TAGS = mapOf(
+            "action" to "Ação",
+            "adventure" to "Aventura",
+            "strategy" to "Estratégia",
+            "simulation" to "Simulação",
+            "racing" to "Corrida",
+            "sports" to "Esportes",
+            "horror" to "Terror",
+            "open world" to "Mundo aberto",
+            "story rich" to "História rica",
+            "singleplayer" to "Um jogador",
+            "multiplayer" to "Multijogador",
+            "co-op" to "Cooperativo",
+            "online co-op" to "Cooperativo online",
+            "local co-op" to "Cooperativo local",
+            "first-person" to "Primeira pessoa",
+            "third person" to "Terceira pessoa",
+            "shooter" to "Tiro",
+            "fantasy" to "Fantasia",
+            "sci-fi" to "Ficção científica",
+            "survival" to "Sobrevivência",
+            "puzzle" to "Quebra-cabeça",
+            "indie" to "Independente",
+            "casual" to "Casual",
+            "atmospheric" to "Atmosférico"
+        )
     }
 
     private val binding = ModalJogoBinding.inflate(LayoutInflater.from(contexto))
@@ -110,7 +140,23 @@ class ModalJogo(
             adicionarAoFlow(binding.flowPlataformas, etiqueta)
         }
 
-        binding.txtResumo.text = jogo.resumo.ifBlank { contexto.getString(R.string.itad_sem_sinopse) }
+        binding.txtCaracteristicas.text = textoCaracteristicas()
+    }
+
+    private fun textoCaracteristicas(): String {
+        val caracteristicas = jogo.tags.asSequence()
+            .map { tag -> TRADUCOES_TAGS[tag.lowercase(Locale.ROOT)] ?: tag }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+            .take(MAXIMO_CARACTERISTICAS)
+            .toList()
+        if (caracteristicas.isNotEmpty()) return caracteristicas.joinToString(" · ")
+
+        return contexto.getString(when (jogo.tipoConteudo) {
+            TipoConteudo.JOGO -> R.string.detalhe_caracteristicas_jogo
+            TipoConteudo.DLC -> R.string.detalhe_caracteristicas_dlc
+            TipoConteudo.OUTRO -> R.string.detalhe_caracteristicas_outro
+        })
     }
 
     // Estrela de FAVORITAR na capa. Começa vazia e desabilitada enquanto o armazenamento
