@@ -8,6 +8,12 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import soares.lucas.joao.com.example.gamehunter.anuncios.BannerInicio
+import android.widget.Toast
+import android.util.Log
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 import androidx.recyclerview.widget.LinearLayoutManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -40,6 +46,7 @@ class InicioFragment : Fragment() {
     private var carregamento: Job? = null
     private lateinit var chipsGeneros: ChipAdapter
     private var filtros = Filtros()
+    private var bannerInicio: BannerInicio? = null
 
     private lateinit var fileiraAdapter: FileiraAdapter
 
@@ -59,9 +66,76 @@ class InicioFragment : Fragment() {
         configurarBusca()
         configurarChipsDeGenero()
         configurarFileiras()
+        configurarAnuncios()
+    }
+
+    private fun configurarAnuncios() {
+        val tela = binding
+        val atividade = requireActivity()
+        val escopo = viewLifecycleOwner.lifecycleScope
+        val consentimento = UserMessagingPlatform.getConsentInformation(atividade)
+
+        fun atualizarAnuncios() {
+            // Ignora callbacks de uma tela que já foi destruída ou recriada.
+            if (_binding !== tela) return
+            tela.btnPrivacidadeAnuncios.visibility = if (
+                consentimento.privacyOptionsRequirementStatus ==
+                ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+            ) View.VISIBLE else View.GONE
+            if (consentimento.canRequestAds() && bannerInicio == null) {
+                val banner = BannerInicio(tela.containerAnuncio)
+                bannerInicio = banner
+                escopo.launch { banner.carregar() }
+            } else if (!consentimento.canRequestAds()) {
+                bannerInicio?.destruir()
+                bannerInicio = null
+            }
+        }
+
+        tela.btnPrivacidadeAnuncios.setOnClickListener {
+            tela.btnPrivacidadeAnuncios.isEnabled = false
+            bannerInicio?.destruir()
+            bannerInicio = null
+            UserMessagingPlatform.showPrivacyOptionsForm(atividade) { erro ->
+                if (_binding === tela) {
+                    tela.btnPrivacidadeAnuncios.isEnabled = true
+                    if (erro != null) Toast.makeText(
+                        atividade, R.string.privacidade_anuncios_erro, Toast.LENGTH_LONG
+                    ).show()
+                    atualizarAnuncios()
+                }
+            }
+        }
+        consentimento.requestConsentInfoUpdate(
+            atividade, ConsentRequestParameters.Builder().build(),
+            {
+                if (_binding === tela && !atividade.isFinishing && !atividade.isDestroyed) {
+                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(atividade) { erro ->
+                        if (erro != null) Log.w("ConsentimentoAnuncios", erro.message)
+                        atualizarAnuncios()
+                    }
+                }
+            },
+            { erro ->
+                Log.w("ConsentimentoAnuncios", erro.message)
+                atualizarAnuncios()
+            }
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bannerInicio?.retomar()
+    }
+
+    override fun onPause() {
+        bannerInicio?.pausar()
+        super.onPause()
     }
 
     override fun onDestroyView() {
+        bannerInicio?.destruir()
+        bannerInicio = null
         super.onDestroyView()
         _binding = null
     }

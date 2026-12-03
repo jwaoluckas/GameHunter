@@ -69,6 +69,30 @@
             android:paddingHorizontal="16dp"
             android:paddingBottom="16dp" />
 
+        <!-- Banner inline, separado dos filtros e dos cards. -->
+        <FrameLayout
+            android:id="@+id/containerAnuncio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginBottom="16dp"
+            android:minHeight="60dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btnPrivacidadeAnuncios"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:gravity="center"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:text="@string/privacidade_anuncios"
+            android:textColor="@color/gh_texto_secundario"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/txtNenhumJogo"
             android:layout_width="match_parent"

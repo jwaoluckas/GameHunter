@@ -27,6 +27,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.GameHunter">
 
+        <!-- Identificador público do aplicativo no AdMob. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3710074395514624~9725034397" />
+
         <!-- Tela de Login. É a única com exported="true" e com o intent-filter MAIN/LAUNCHER,
              ou seja, é a tela aberta quando o usuário toca no ícone do app.
              adjustResize: a tela "encolhe" quando o teclado aparece, permitindo rolar até os campos. -->

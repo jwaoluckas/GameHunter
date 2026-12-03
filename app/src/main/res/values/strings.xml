@@ -238,4 +238,6 @@
     <string name="moedas_tentar_novamente">Toque para tentar</string>
     <string name="moedas_sem_conversao">Sem conversão</string>
     <string name="moedas_destaque_regional">Média das ofertas em cada país, na moeda indicada. Valores em moedas diferentes não são comparáveis sem conversão cambial.</string>
+    <string name="privacidade_anuncios">Privacidade dos anúncios</string>
+    <string name="privacidade_anuncios_erro">Não foi possível abrir as opções de privacidade. Tente novamente.</string>
 </resources>

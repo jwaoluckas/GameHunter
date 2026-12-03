@@ -38,7 +38,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+        }
         release {
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3710074395514624/5770970800\"")
             optimization {
                 enable = false
             }
@@ -63,6 +67,8 @@ android {
 // - fragment-ktx: Fragments (o conteúdo da tela Principal é um Fragment)
 // - constraintlayout: usado pelo Flow, que organiza os chips em linhas nos modais
 dependencies {
+    implementation("com.google.android.gms:play-services-ads:25.5.0")
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     implementation("com.github.bumptech.glide:glide:4.16.0")
     testImplementation("org.json:json:20240303")
     implementation(libs.androidx.core.ktx)
