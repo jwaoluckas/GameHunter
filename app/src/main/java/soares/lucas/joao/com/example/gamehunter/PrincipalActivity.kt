@@ -12,6 +12,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import soares.lucas.joao.com.example.gamehunter.dados.PreferenciasUsuario
 import soares.lucas.joao.com.example.gamehunter.databinding.ActivityPrincipalBinding
 import soares.lucas.joao.com.example.gamehunter.databinding.DialogMenuPerfilBinding
@@ -20,6 +23,10 @@ import soares.lucas.joao.com.example.gamehunter.notificacoes.AgendadorAlertasPro
 // Tela PRINCIPAL, aberta depois do login. Mostra o header (logo + perfil) e hospeda
 // o InicioFragment, que tem o conteúdo da tela
 class PrincipalActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_ATUALIZAR_PERFIL = "atualizar_perfil_ao_abrir"
+    }
 
     private lateinit var binding: ActivityPrincipalBinding
     private val solicitarPermissaoNotificacoes =
@@ -42,6 +49,52 @@ class PrincipalActivity : AppCompatActivity() {
         binding.btnPerfil.setOnClickListener { mostrarMenuPerfil() }
         configurarBotaoVoltar()
         prepararAlertasPromocao()
+        if (intent.getBooleanExtra(EXTRA_ATUALIZAR_PERFIL, false)) {
+            intent.removeExtra(EXTRA_ATUALIZAR_PERFIL)
+            atualizarPerfilEmSegundoPlano()
+        }
+    }
+
+    // A home usa o perfil local enquanto a sessão e os dados remotos são atualizados.
+    private fun atualizarPerfilEmSegundoPlano() {
+        val autenticacao = FirebaseAuth.getInstance()
+        val usuario = autenticacao.currentUser ?: return
+        val contexto = applicationContext
+        usuario.reload().addOnCompleteListener { resultado ->
+            // Não aplica dados de uma sessão que já foi encerrada ou substituída.
+            val usuarioAtual = autenticacao.currentUser
+            if (usuarioAtual != null && usuarioAtual.uid != usuario.uid) return@addOnCompleteListener
+            if (usuarioAtual == null || resultado.exception is FirebaseAuthInvalidUserException) {
+                if (!isFinishing && !isDestroyed) sair()
+                return@addOnCompleteListener
+            }
+            // Falhas de conexão não encerram uma sessão local existente.
+            val email = autenticacao.currentUser?.email.orEmpty()
+            FirebaseFirestore.getInstance().collection("usuarios").document(usuario.uid)
+                .get()
+                .addOnSuccessListener { documento ->
+                    if (autenticacao.currentUser?.uid != usuario.uid) return@addOnSuccessListener
+                    val preferencias = PreferenciasUsuario(contexto)
+                    val emailDocumento = documento.getString("email").orEmpty()
+                    if (documento.exists()) {
+                        preferencias.salvarPerfil(
+                            documento.getString("nome").orEmpty(),
+                            email.ifEmpty { emailDocumento },
+                            documento.getString("dataNascimento").orEmpty()
+                        )
+                        if (email.isNotBlank() && email != emailDocumento) {
+                            documento.reference.set(mapOf("email" to email), SetOptions.merge())
+                        }
+                    } else {
+                        preferencias.salvarEmail(email)
+                    }
+                }
+                .addOnFailureListener {
+                    if (autenticacao.currentUser?.uid == usuario.uid) {
+                        PreferenciasUsuario(contexto).salvarEmail(email)
+                    }
+                }
+        }
     }
 
     private fun prepararAlertasPromocao() {

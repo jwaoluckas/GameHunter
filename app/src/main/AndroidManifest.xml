@@ -32,19 +32,22 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3710074395514624~9725034397" />
 
-        <!-- Tela de Login. É a única com exported="true" e com o intent-filter MAIN/LAUNCHER,
-             ou seja, é a tela aberta quando o usuário toca no ícone do app.
-             adjustResize: a tela "encolhe" quando o teclado aparece, permitindo rolar até os campos. -->
+        <!-- Entrada sem layout, que escolhe entre a sessão salva e o login. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".AberturaActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Tela de Cadastro. exported="false": só pode ser aberta pelo próprio app -->
         <activity

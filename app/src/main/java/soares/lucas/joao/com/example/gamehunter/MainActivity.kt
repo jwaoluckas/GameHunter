@@ -12,7 +12,7 @@ import com.google.firebase.firestore.SetOptions
 import soares.lucas.joao.com.example.gamehunter.dados.PreferenciasUsuario
 import soares.lucas.joao.com.example.gamehunter.databinding.ActivityMainBinding
 
-// Tela de LOGIN: primeira tela aberta pelo app (definido no AndroidManifest.xml)
+// Tela de login, aberta pela AberturaActivity quando não existe sessão salva.
 class MainActivity : AppCompatActivity() {
 
     // Acesso às Views do layout activity_main.xml via View Binding
@@ -23,22 +23,18 @@ class MainActivity : AppCompatActivity() {
     // Cria a tela, liga o layout e configura os cliques e o botão de voltar
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
         val usuarioAtual = autenticacao.currentUser
         if (usuarioAtual != null) {
-            usuarioAtual.reload().addOnCompleteListener {
-                val usuarioRecarregado = autenticacao.currentUser ?: usuarioAtual
-                carregarPerfilEAbrirPrincipal(
-                    uid = usuarioRecarregado.uid,
-                    emailAutenticado = usuarioRecarregado.email.orEmpty(),
-                    exibirBoasVindas = false
-                )
-            }
+            // Decide o destino antes de criar o formulário de login.
+            startActivity(Intent(this, PrincipalActivity::class.java).apply {
+                putExtra(PrincipalActivity.EXTRA_ATUALIZAR_PERFIL, true)
+            })
+            finish()
             return
         }
 
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
         configurarCliques()
         configurarBotaoVoltar()
     }
