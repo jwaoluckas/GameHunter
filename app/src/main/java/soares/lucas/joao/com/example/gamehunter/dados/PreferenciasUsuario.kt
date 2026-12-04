@@ -19,8 +19,6 @@ class PreferenciasUsuario(contexto: Context) {
         private const val CHAVE_MOEDAS_SELECIONADAS = "moedas_selecionadas"
 
         private val MOEDA_PADRAO = Moeda.BRL
-        private val MOEDAS_SELECIONADAS_PADRAO =
-            listOf(Moeda.USD, Moeda.BRL, Moeda.EUR, Moeda.GBP)
     }
 
     private val preferences = contexto.getSharedPreferences(NOME_ARQUIVO, Context.MODE_PRIVATE)
@@ -53,7 +51,7 @@ class PreferenciasUsuario(contexto: Context) {
             val moedas = codigos.mapNotNull { codigo ->
                 Moeda.entries.find { it.name == codigo }
             }
-            return moedas.ifEmpty { MOEDAS_SELECIONADAS_PADRAO }
+            return moedas.ifEmpty { listOf(moedaPadrao) }
         }
 
     fun salvarEmail(email: String) {
@@ -76,10 +74,21 @@ class PreferenciasUsuario(contexto: Context) {
     }
 
     fun salvarPreferencias(moedaPadrao: Moeda, alertasPromocao: Boolean) {
+        val mudouMoedaPadrao = moedaPadrao != this.moedaPadrao
         val moedaProtegida = proteger(moedaPadrao.name, CHAVE_MOEDA_PADRAO)
+        val selecaoProtegida = if (mudouMoedaPadrao) {
+            proteger(moedaPadrao.name, CHAVE_MOEDAS_SELECIONADAS)
+        } else null
         val alertasProtegidos = proteger(alertasPromocao.toString(), CHAVE_ALERTAS_PROMOCAO)
         preferences.edit {
-            if (moedaProtegida != null) putString(CHAVE_MOEDA_PADRAO, moedaProtegida)
+            // Trocar a referência inicia a comparação só com essa moeda. Salvar
+            // outras configurações preserva as moedas adicionadas manualmente.
+            if (moedaProtegida != null && (!mudouMoedaPadrao || selecaoProtegida != null)) {
+                putString(CHAVE_MOEDA_PADRAO, moedaProtegida)
+                if (selecaoProtegida != null) {
+                    putString(CHAVE_MOEDAS_SELECIONADAS, selecaoProtegida)
+                }
+            }
             if (alertasProtegidos != null) {
                 putString(CHAVE_ALERTAS_PROMOCAO, alertasProtegidos)
             }

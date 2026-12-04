@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Layout de UMA caixa de preço por moeda no modal do jogo (ex.: "EUA / US$ 69,99").
-     As caixas ficam em uma grade de 3 colunas; a margem de 4dp em volta cria o
+     As caixas ficam em uma grade de até 3 colunas; a margem de 4dp em volta cria o
      espaço entre elas -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -24,9 +24,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:ellipsize="end"
         android:fontFamily="@font/exo2_extrabold"
-        android:maxLines="1"
         android:textColor="@color/gh_texto_primario"
         android:textSize="14sp" />
 </LinearLayout>

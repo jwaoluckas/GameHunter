@@ -1,6 +1,7 @@
 package soares.lucas.joao.com.example.gamehunter.adaptadores
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import soares.lucas.joao.com.example.gamehunter.databinding.ItemPrecoMoedaBinding
@@ -30,6 +31,20 @@ class PrecoMoedaAdapter(
         PrecoMoedaViewHolder(ItemPrecoMoedaBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
     override fun getItemCount(): Int = moedas.size
+
+    // Mede o conteúdo com a fonte e os espaçamentos reais do card, inclusive
+    // a escala de fonte do aparelho, para a grade escolher quantas colunas cabem.
+    fun larguraMinimaDoCard(parent: ViewGroup): Int {
+        val item = ItemPrecoMoedaBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val margens = item.root.layoutParams as ViewGroup.MarginLayoutParams
+        val semLimite = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        return moedas.maxOfOrNull { moeda ->
+            item.txtRegiao.text = moeda.regiaoCurta
+            item.txtValor.text = textoPrecoRegional(parent.context, moeda, precos[moeda])
+            item.root.measure(semLimite, semLimite)
+            item.root.measuredWidth + margens.leftMargin + margens.rightMargin
+        } ?: 1
+    }
 
     override fun onBindViewHolder(holder: PrecoMoedaViewHolder, position: Int) {
         val moeda = moedas[position]

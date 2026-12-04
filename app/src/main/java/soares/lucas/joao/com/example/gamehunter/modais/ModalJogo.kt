@@ -15,6 +15,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import soares.lucas.joao.com.example.gamehunter.R
 import soares.lucas.joao.com.example.gamehunter.adaptadores.OfertaAdapter
 import soares.lucas.joao.com.example.gamehunter.adaptadores.PrecoMoedaAdapter
@@ -230,18 +231,41 @@ class ModalJogo(
         }
     }
 
-    // Grade (3 colunas) com o preço nas moedas escolhidas pelo usuário. "Escolher moedas"
+    // Grade de até 3 colunas, adaptada ao espaço necessário para os valores. "Escolher moedas"
     // abre o modal Comparar moedas; depois de aplicar, a grade é atualizada com as
     // novas moedas salvas nas preferências
     private fun configurarMoedas() {
         binding.rvPrecosMoedas.layoutManager = GridLayoutManager(contexto, COLUNAS_MOEDAS)
         binding.rvPrecosMoedas.adapter = precoMoedaAdapter
 
+        binding.rvPrecosMoedas.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) atualizarColunasMoedas()
+        }
+        precoMoedaAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onChanged() {
+                atualizarColunasMoedas()
+            }
+        })
+        atualizarColunasMoedas()
+
         binding.btnEscolherMoedas.setOnClickListener {
             ModalCompararMoedas(contexto, jogo) {
                 precoMoedaAdapter.atualizarMoedas(preferencias.moedasSelecionadas)
                 carregador.carregar(preferencias.moedasSelecionadas)
             }.exibir()
+        }
+    }
+
+    private fun atualizarColunasMoedas() {
+        // Aguarda a medição e evita alterar a grade durante um layout do RecyclerView.
+        binding.rvPrecosMoedas.post {
+            val grade = binding.rvPrecosMoedas
+            val largura = grade.width - grade.paddingLeft - grade.paddingRight
+            if (largura <= 0) return@post
+            val larguraCard = precoMoedaAdapter.larguraMinimaDoCard(grade).coerceAtLeast(1)
+            val colunas = (largura / larguraCard).coerceIn(1, COLUNAS_MOEDAS)
+            val gerenciador = grade.layoutManager as GridLayoutManager
+            if (gerenciador.spanCount != colunas) gerenciador.spanCount = colunas
         }
     }
 
