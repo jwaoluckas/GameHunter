@@ -6,6 +6,10 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import soares.lucas.joao.com.example.gamehunter.BuildConfig
 import soares.lucas.joao.com.example.gamehunter.dados.ClienteItad
@@ -23,9 +27,27 @@ class VerificarPromocoesWorker(
     parametros: WorkerParameters
 ) : CoroutineWorker(contexto, parametros) {
 
-    override suspend fun doWork(): Result {
+    companion object {
+        // Impede disputa entre a tarefa periódica e a solicitada pela home.
+        private val bloqueio = Mutex()
+    }
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        bloqueio.withLock { verificar() }
+    }
+
+    private suspend fun verificar(): Result {
         if (!PreferenciasUsuario(applicationContext).alertasPromocao) return Result.success()
         val usuario = FirebaseAuth.getInstance().currentUser ?: return Result.success()
+        val solicitante = inputData.getString(AgendadorAlertasPromocao.CHAVE_USUARIO)
+        if (solicitante != null && solicitante != usuario.uid) return Result.success()
+        if (!NotificacoesPromocao.podeNotificar(applicationContext)) return Result.success()
+
+        val consultas = applicationContext.getSharedPreferences("consultas_alertas_promocao", Context.MODE_PRIVATE)
+        val ultimaConsulta = consultas.getLong(usuario.uid, -1L)
+        if (!IntervaloConsultasPromocao.podeConsultar(ultimaConsulta, System.currentTimeMillis())) {
+            return Result.success()
+        }
 
         val favoritos = try {
             RepositorioFavoritos(applicationContext).listarParaAlertas().filter { it.idItad != null }
@@ -35,6 +57,7 @@ class VerificarPromocoesWorker(
             return Result.retry()
         }
         if (favoritos.isEmpty()) return Result.success()
+        if (!sessaoAtiva(usuario.uid)) return Result.success()
 
         val promocoes = try {
             consultarPromocoes(favoritos.mapNotNull { it.idItad })
@@ -53,7 +76,9 @@ class VerificarPromocoesWorker(
         }
 
         val estados = EstadosAlertas(applicationContext)
+        var todasProcessadas = true
         favoritos.forEach { jogo ->
+            if (!sessaoAtiva(usuario.uid)) return Result.success()
             val id = jogo.idItad ?: return@forEach
             val atual = promocoes[id] ?: return@forEach
             val anterior = estados.ler(usuario.uid, id) ?: jogo.emPromocao
@@ -67,9 +92,19 @@ class VerificarPromocoesWorker(
                 atual.desconto
             )
             if (notificada) estados.salvar(usuario.uid, id, atual.emPromocao)
+            else todasProcessadas = false
+        }
+        // Falhas de rede não chegam aqui; não bloqueiam uma nova tentativa ao abrir.
+        if (todasProcessadas && sessaoAtiva(usuario.uid)) {
+            consultas.edit { putLong(usuario.uid, System.currentTimeMillis()) }
         }
         return Result.success()
     }
+
+    private fun sessaoAtiva(uid: String): Boolean = !isStopped &&
+        FirebaseAuth.getInstance().currentUser?.uid == uid &&
+        PreferenciasUsuario(applicationContext).alertasPromocao &&
+        NotificacoesPromocao.podeNotificar(applicationContext)
 
     private suspend fun consultarPromocoes(ids: List<String>): Map<String, PromocaoAtual> {
         val cliente = ClienteItad(BuildConfig.ITAD_API_KEY)

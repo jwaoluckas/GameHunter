@@ -31,7 +31,9 @@ class PrincipalActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPrincipalBinding
     private val solicitarPermissaoNotificacoes =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { concedida ->
+            if (concedida) AgendadorAlertasPromocao.verificarAoAbrir(this)
+        }
 
     // Cria a tela e coloca o InicioFragment no container com o supportFragmentManager.
     // O "if" evita adicionar o Fragment de novo quando a tela é recriada (ex.: girar o
@@ -58,6 +60,7 @@ class PrincipalActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AgendadorAlertasPromocao.verificarAoAbrir(this)
         // Atualiza também quando o usuário volta após salvar uma nova foto.
         binding.btnPerfil.apply {
             clipToOutline = true

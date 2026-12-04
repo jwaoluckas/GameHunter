@@ -31,6 +31,19 @@ object NotificacoesPromocao {
         contexto.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
     }
 
+    fun podeNotificar(contexto: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (!NotificationManagerCompat.from(contexto).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val canal = contexto.getSystemService(NotificationManager::class.java).getNotificationChannel(ID_CANAL)
+            if (canal?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
+    }
+
     fun exibir(
         contexto: Context,
         uid: String,
@@ -39,13 +52,8 @@ object NotificacoesPromocao {
         precoMedio: Double,
         desconto: Int
     ): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) return false
-
+        if (!podeNotificar(contexto)) return false
         val gerenciador = NotificationManagerCompat.from(contexto)
-        if (!gerenciador.areNotificationsEnabled()) return false
 
         val idNotificacao = "$uid:$idItad".hashCode()
         val abrirFavoritos = Intent(contexto, FavoritosActivity::class.java).apply {
