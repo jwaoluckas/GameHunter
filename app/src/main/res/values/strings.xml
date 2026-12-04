@@ -240,4 +240,15 @@
     <string name="moedas_destaque_regional">Média das ofertas em cada país, na moeda indicada. Valores em moedas diferentes não são comparáveis sem conversão cambial.</string>
     <string name="privacidade_anuncios">Privacidade dos anúncios</string>
     <string name="privacidade_anuncios_erro">Não foi possível abrir as opções de privacidade. Tente novamente.</string>
+    <string name="tema_herois">Seja o herói</string>
+    <string name="tema_herois_subtitulo">Vista a capa e entre em ação</string>
+    <string name="tema_exploracao">Explore sem limites</string>
+    <string name="tema_exploracao_subtitulo">Seu próximo destino é um mundo inteiro</string>
+    <string name="tema_sobrevivencia">Sobreviva se puder</string>
+    <string name="tema_sobrevivencia_subtitulo">Cada passo pode ser o último</string>
+    <string name="tema_partida">Só mais uma partida</string>
+    <string name="tema_partida_subtitulo">Jogos que fazem você perder a noção do tempo</string>
+    <string name="resultado_catalogo_geral">no catálogo geral</string>
+    <string name="tema_lego">Um mundo de LEGO</string>
+    <string name="tema_lego_subtitulo">Grandes aventuras, peça por peça</string>
 </resources>

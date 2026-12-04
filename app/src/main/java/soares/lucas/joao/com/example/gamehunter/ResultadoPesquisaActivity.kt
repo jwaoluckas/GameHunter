@@ -24,6 +24,7 @@ import soares.lucas.joao.com.example.gamehunter.modelo.Loja
 import soares.lucas.joao.com.example.gamehunter.modelo.Ordenacao
 import soares.lucas.joao.com.example.gamehunter.modelo.Genero
 import soares.lucas.joao.com.example.gamehunter.modelo.SelecaoConteudo
+import soares.lucas.joao.com.example.gamehunter.modelo.TemaHome
 
 // Tela de RESULTADO DE PESQUISAS (RF02). Pode ser aberta de dois jeitos:
 // - pela busca da tela Principal: recebe o texto digitado em EXTRA_BUSCA
@@ -37,6 +38,8 @@ class ResultadoPesquisaActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_BUSCA = "extra_busca"
         const val EXTRA_FILEIRA = "extra_fileira"
+        const val EXTRA_TEMA = "extra_tema"
+        private const val EXTRA_CATALOGO_GERAL = "extra_catalogo_geral"
         const val EXTRA_GENEROS = "extra_generos"
         const val EXTRA_ORDENACAO = "extra_ordenacao"
         const val EXTRA_CONTEUDO = "extra_conteudo"
@@ -64,6 +67,7 @@ class ResultadoPesquisaActivity : AppCompatActivity() {
     private var buscaEmAndamento: Job? = null
     private lateinit var chipsGeneros: ChipAdapter
     private var tituloDaFileira: String? = null
+    private var exibindoSelecaoTematica = false
     private var proximoOffset = 0
     private var temMaisPaginas = false
     private var carregandoPagina = false
@@ -97,11 +101,22 @@ class ResultadoPesquisaActivity : AppCompatActivity() {
     // Se veio de "Ver tudo", pede ao repositório os jogos da fileira (dentro de uma
     // corrotina); senão, faz a busca pelo texto
     private fun carregarJogosDoExtra() {
+        val tema = intent.getStringExtra(EXTRA_TEMA)?.let { nome ->
+            TemaHome.entries.find { it.name == nome }
+        }
+        if (tema != null) {
+            exibindoSelecaoTematica = true
+            descricaoDaPesquisa = getString(R.string.resultado_em, getString(tema.titulo))
+            carregarResultados { Repositorios.jogos(this).jogosTematicos(tema) }
+            return
+        }
         val tituloFileira = intent.getStringExtra(EXTRA_FILEIRA)
         tituloDaFileira = tituloFileira
 
         if (tituloFileira != null) {
-            descricaoDaPesquisa = getString(R.string.resultado_em, tituloFileira)
+            descricaoDaPesquisa = if (intent.getBooleanExtra(EXTRA_CATALOGO_GERAL, false)) {
+                getString(R.string.resultado_catalogo_geral)
+            } else getString(R.string.resultado_em, tituloFileira)
             recarregarFileiraOuFiltrar()
         } else {
             val texto = intent.getStringExtra(EXTRA_BUSCA).orEmpty()
@@ -165,6 +180,16 @@ class ResultadoPesquisaActivity : AppCompatActivity() {
     }
 
     private fun recarregarFileiraOuFiltrar() {
+        if (exibindoSelecaoTematica) {
+            // Aplicar filtros (inclusive chips rápidos) passa a consultar o catálogo
+            // paginado, em vez de filtrar somente os títulos da seleção editorial.
+            exibindoSelecaoTematica = false
+            tituloDaFileira = getString(R.string.itad_ofertas)
+            descricaoDaPesquisa = getString(R.string.resultado_catalogo_geral)
+            intent.removeExtra(EXTRA_TEMA)
+            intent.putExtra(EXTRA_FILEIRA, tituloDaFileira)
+            intent.putExtra(EXTRA_CATALOGO_GERAL, true)
+        }
         val titulo = tituloDaFileira
         if (titulo == null) atualizarResultados()
         else reiniciarPaginacao()
@@ -196,6 +221,7 @@ class ResultadoPesquisaActivity : AppCompatActivity() {
     // Busca os jogos pelo título no repositório, dentro de uma corrotina ligada ao
     // ciclo de vida da tela (é cancelada se a tela for fechada antes de terminar).
     private fun buscar(texto: String) {
+        exibindoSelecaoTematica = false
         tituloDaFileira = null
         descricaoDaPesquisa = getString(R.string.resultado_para, texto)
         carregarResultados { Repositorios.jogos(this).buscarPorTitulo(texto) }

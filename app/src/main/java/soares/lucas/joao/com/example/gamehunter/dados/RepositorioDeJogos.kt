@@ -18,6 +18,8 @@ import soares.lucas.joao.com.example.gamehunter.modelo.SelecaoConteudo
 // exceção; o tratamento visual desses casos (RF10) ainda será feito nas telas
 interface RepositorioDeJogos {
 
+    suspend fun jogosTematicos(tema: soares.lucas.joao.com.example.gamehunter.modelo.TemaHome): List<Jogo> = emptyList()
+
     // Média das ofertas na moeda solicitada. Null indica ausência de ofertas.
     // O catálogo de exemplo não simula preços regionais.
     suspend fun precoRegional(idItad: String, moeda: Moeda): Double? = null

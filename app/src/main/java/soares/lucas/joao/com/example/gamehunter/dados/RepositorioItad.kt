@@ -38,6 +38,10 @@ internal class RepositorioItad(
     private val mutex = Mutex()
     private val limite = Semaphore(3)
     private val precosRegionais = PrecosRegionaisItad(consultar, agora)
+    private val temas = SelecaoTematicaItad(consultar, agora)
+
+    override suspend fun jogosTematicos(tema: soares.lucas.joao.com.example.gamehunter.modelo.TemaHome): List<Jogo> =
+        temas.carregar(tema)
 
     override suspend fun precoRegional(idItad: String, moeda: Moeda): Double? =
         precosRegionais.consultarPreco(idItad, moeda)

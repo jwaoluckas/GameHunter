@@ -29,6 +29,7 @@ import soares.lucas.joao.com.example.gamehunter.modelo.Fileira
 import soares.lucas.joao.com.example.gamehunter.modelo.Filtros
 import soares.lucas.joao.com.example.gamehunter.modelo.Genero
 import soares.lucas.joao.com.example.gamehunter.modelo.Ordenacao
+import soares.lucas.joao.com.example.gamehunter.modelo.TemaHome
 
 // Conteúdo da tela Principal: busca, chips de gênero e fileiras de jogos.
 // É exibido dentro da PrincipalActivity
@@ -43,6 +44,8 @@ class InicioFragment : Fragment() {
     // carregar), os gêneros selecionados e os filtros escolhidos no
     // modal. Os gêneros e os filtros são aplicados juntos
     private var todasAsFileiras: List<Fileira> = emptyList()
+    private val fileirasTematicas = mutableMapOf<TemaHome, Fileira>()
+    private var mensagemCatalogo: Int? = null
     private var carregamento: Job? = null
     private lateinit var chipsGeneros: ChipAdapter
     private var filtros = Filtros()
@@ -209,6 +212,26 @@ class InicioFragment : Fragment() {
         binding.rvFileiras.adapter = fileiraAdapter
 
         carregarFileiras()
+        carregarTemas()
+    }
+
+    private fun carregarTemas() {
+        val contexto = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            for (tema in TemaHome.entries) {
+                try {
+                    val jogos = Repositorios.jogos(contexto).jogosTematicos(tema)
+                    fileirasTematicas[tema] = Fileira(
+                        getString(tema.titulo), getString(tema.subtitulo), jogos, tema
+                    )
+                    atualizarFileiras()
+                } catch (erro: Exception) {
+                    if (erro is CancellationException) throw erro
+                    // A indisponibilidade de uma seleção não bloqueia o restante da home.
+                    Log.w("TemasHome", "Não foi possível carregar ${tema.name}", erro)
+                }
+            }
+        }
     }
 
     private fun marcarGeneroSelecionado() {
@@ -223,23 +246,30 @@ class InicioFragment : Fragment() {
         carregamento?.cancel()
         val generos = filtros.generos
         carregamento = viewLifecycleOwner.lifecycleScope.launch {
-            fileiraAdapter.atualizarFileiras(emptyList())
-            binding.txtNenhumJogo.setText(R.string.itad_carregando)
-            binding.txtNenhumJogo.visibility = View.VISIBLE
+            todasAsFileiras = emptyList()
+            mensagemCatalogo = R.string.itad_carregando
+            atualizarFileiras()
             try {
                 todasAsFileiras = Repositorios.jogos(requireContext()).fileiras(
                     generos, filtros.ordenacao, filtros.selecaoConteudo, filtros.lojas
                 )
+                mensagemCatalogo = null
                 atualizarFileiras()
             } catch (erro: Exception) {
                 if (erro is CancellationException) throw erro
-                binding.txtNenhumJogo.setText(mensagemErroItad(erro))
-                binding.txtNenhumJogo.visibility = View.VISIBLE
+                mensagemCatalogo = mensagemErroItad(erro)
+                atualizarFileiras()
             }
         }
     }
 
     private fun abrirFileiraCompleta(fileira: Fileira) {
+        fileira.tema?.let { tema ->
+            startActivity(Intent(requireContext(), ResultadoPesquisaActivity::class.java).apply {
+                putExtra(ResultadoPesquisaActivity.EXTRA_TEMA, tema.name)
+            })
+            return
+        }
         val ordenacaoInicial = if (
             fileira.titulo == getString(R.string.itad_descontos) &&
             filtros.ordenacao == Ordenacao.RELEVANCIA
@@ -261,8 +291,10 @@ class InicioFragment : Fragment() {
             .map { fileira -> fileira.copy(jogos = filtros.aplicar(fileira.jogos)) }
             .filter { it.jogos.isNotEmpty() }
 
-        fileiraAdapter.atualizarFileiras(fileirasFiltradas)
-        binding.txtNenhumJogo.setText(R.string.itad_sem_resultados)
+        val tematicas = TemaHome.entries.mapNotNull { fileirasTematicas[it] }
+            .filter { it.jogos.isNotEmpty() }
+        fileiraAdapter.atualizarFileiras(fileirasFiltradas + tematicas)
+        binding.txtNenhumJogo.setText(mensagemCatalogo ?: R.string.itad_sem_resultados)
         binding.txtNenhumJogo.visibility =
             if (fileirasFiltradas.isEmpty()) View.VISIBLE else View.GONE
     }
