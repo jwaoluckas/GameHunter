@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.widget.ImageView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -52,6 +53,19 @@ class PrincipalActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_ATUALIZAR_PERFIL, false)) {
             intent.removeExtra(EXTRA_ATUALIZAR_PERFIL)
             atualizarPerfilEmSegundoPlano()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Atualiza também quando o usuário volta após salvar uma nova foto.
+        binding.btnPerfil.apply {
+            clipToOutline = true
+            scaleType = ImageView.ScaleType.CENTER
+            setImageResource(R.drawable.ic_perfil)
+        }
+        FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
+            carregarFotoPerfil(binding.btnPerfil, PreferenciasUsuario(this).fotoCaminho(uid))
         }
     }
 
